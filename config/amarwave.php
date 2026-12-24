@@ -31,12 +31,11 @@ return [
     |--------------------------------------------------------------------------
     |
     | The cluster determines the API host automatically. Use 'default' for
-    | the hosted AmarWave service (amarwave.com). Use 'local' for a local
-    | self-hosted server. Set to null to configure host/port/ssl manually.
+    | the hosted AmarWave service (amarwave.com). Set to null to configure host/port/ssl manually.
     |
     | Env: AMARWAVE_CLUSTER=default
     |
-    | Available: default, local, eu, us, ap1, ap2
+    | Available: default, eu, us, ap1, ap2
     |
     */
 
