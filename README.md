@@ -341,6 +341,32 @@ $auth = $aw->authenticatePresence($socketId, 'presence-room.42', [
 
 ---
 
+## Send to one user
+
+```php
+// The page asks this address when it calls aw.signin()
+// POST /broadcasting/user-auth, for the logged-in $user
+$body = json_decode(file_get_contents('php://input'), true);
+echo json_encode($aw->authenticateUser($body['socket_id'], ['id' => (string) $user->id, 'name' => $user->name]));
+
+$aw->sendToUser('42', 'new-order', ['total' => 90]);
+$aw->disconnectUser('42');
+```
+
+In the browser: `aw.user.bind('new-order', fn)` and `aw.signin()`, with `amarwave-js` 2.3 or newer.
+
+Take the user from your own login, never from the request: whoever gets a signature for user 42 also gets the messages of user 42.
+
+`disconnectUser` closes every connection of the user on all devices, and the package does not reconnect by itself. The user can sign in again, unless your server refuses it.
+
+---
+
+## Cache channels
+
+Put `cache-` in front of a channel name, or `private-cache-` and `presence-cache-`. AmarWave keeps the last event for 30 minutes, and a new subscriber gets it at once. Send to it like to any channel.
+
+---
+
 ## Constructor Options
 
 | Parameter   | Type   | Default     | Description                                   |

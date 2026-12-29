@@ -36,6 +36,33 @@ class AmarWaveTest extends TestCase
         );
     }
 
+    public function testSignsUser(): void
+    {
+        $this->assertSame(
+            ['auth' => 'test-key:ed3fae321a2d967c2a12a36e18839ca46ef2126617d0ccd8e2637f9803fcd72c', 'user_data' => '{"id":"7"}'],
+            $this->client->authenticateUser('123.456', ['id' => 7]),
+        );
+    }
+
+    /** @dataProvider unsafe */
+    public function testRefusesToSignUnsafeValues(callable $sign): void
+    {
+        $this->expectException(AmarWaveException::class);
+        $sign($this->client);
+    }
+
+    /** @return array<string, array{callable}> */
+    public static function unsafe(): array
+    {
+        return [
+            'user without id'     => [fn (AmarWave $c) => $c->authenticateUser('1.2', ['name' => 'Ali'])],
+            'socket ID, user'     => [fn (AmarWave $c) => $c->authenticateUser('1.2:presence-x', ['id' => '7'])],
+            'socket ID, private'  => [fn (AmarWave $c) => $c->authenticate('1.2::user::{"id":"1","x":"', 'private-x"}')],
+            'channel, private'    => [fn (AmarWave $c) => $c->authenticate('1.2', ':user::{"id":"1"}')],
+            'socket ID, presence' => [fn (AmarWave $c) => $c->authenticatePresence('1.2:x', 'presence-x', ['user_id' => '7'])],
+        ];
+    }
+
     public function testExceptionKeepsServerReply(): void
     {
         $e = new AmarWaveException('failed', 401, '{"error":"bad key"}');

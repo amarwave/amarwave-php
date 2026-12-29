@@ -99,6 +99,7 @@ class AmarWave
      */
     public function authenticate(string $socketId, string $channel): string
     {
+        $this->checkSigned($socketId, $channel);
         $signature = hash_hmac('sha256', "{$socketId}:{$channel}", $this->appSecret);
 
         return "{$this->appKey}:{$signature}";
@@ -114,6 +115,7 @@ class AmarWave
      */
     public function authenticatePresence(string $socketId, string $channel, array $channelData): array
     {
+        $this->checkSigned($socketId, $channel);
         $channelDataJson = json_encode($channelData, JSON_THROW_ON_ERROR);
         $signature       = hash_hmac('sha256', "{$socketId}:{$channel}:{$channelDataJson}", $this->appSecret);
 
@@ -121,6 +123,77 @@ class AmarWave
             'auth'         => "{$this->appKey}:{$signature}",
             'channel_data' => $channelDataJson,
         ];
+    }
+
+    // -------------------------------------------------------------------------
+    // Users
+    // -------------------------------------------------------------------------
+
+    /**
+     * Send an event to every device on which a user is signed in.
+     *
+     * @param  mixed $data
+     * @return array
+     *
+     * @throws AmarWaveException
+     */
+    public function sendToUser(string $userId, string $event, mixed $data = null): array
+    {
+        return $this->trigger('#server-to-user-' . $userId, $event, $data);
+    }
+
+    /**
+     * Close every connection on which a user is signed in. The user can connect
+     * again, unless your server refuses the next sign-in.
+     *
+     * @return array
+     *
+     * @throws AmarWaveException
+     */
+    public function disconnectUser(string $userId): array
+    {
+        return $this->post('/api/v1/users/disconnect', json_encode([
+            'app_key'    => $this->appKey,
+            'app_secret' => $this->appSecret,
+            'user_id'    => $userId,
+        ], JSON_THROW_ON_ERROR));
+    }
+
+    /**
+     * The answer to a sign-in from an app or browser. Take the user from your
+     * own login, never from the request.
+     *
+     * @param  array<string, mixed> $user  Must contain 'id'; the rest is up to you.
+     * @return array{auth: string, user_data: string}
+     *
+     * @throws AmarWaveException
+     */
+    public function authenticateUser(string $socketId, array $user): array
+    {
+        $this->checkSigned($socketId, '');
+        $user['id'] = (string) ($user['id'] ?? '');
+
+        if ($user['id'] === '' || strlen($user['id']) > 164) {
+            throw new AmarWaveException('The user needs an id of 1 to 164 characters');
+        }
+
+        $userData  = json_encode($user, JSON_THROW_ON_ERROR);
+        $signature = hash_hmac('sha256', "{$socketId}::user::{$userData}", $this->appSecret);
+
+        return ['auth' => "{$this->appKey}:{$signature}", 'user_data' => $userData];
+    }
+
+    /**
+     * The browser sends the socket ID and the channel name. With a ":" in the
+     * wrong place they could change what is signed.
+     *
+     * @throws AmarWaveException
+     */
+    private function checkSigned(string $socketId, string $channel): void
+    {
+        if (strpos($socketId, ':') !== false || strpos($channel, ':') === 0) {
+            throw new AmarWaveException('Invalid socket ID or channel name');
+        }
     }
 
     // -------------------------------------------------------------------------
