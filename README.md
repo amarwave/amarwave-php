@@ -361,6 +361,19 @@ Take the user from your own login, never from the request: whoever gets a signat
 
 ---
 
+## Audio and video calls
+
+```php
+// The page asks this address before a call. POST /call/auth, for the logged-in $user
+$body = json_decode(file_get_contents('php://input'), true);
+foreach ((array) ($body['to'] ?? []) as $id) {
+    if (! mayCall($user, $id)) { http_response_code(403); exit; } // your own rule
+}
+echo json_encode($aw->authorizeCall($body, (string) $user->id));
+```
+
+Check everybody in `to`: without this, any user of yours can ring any other. Take the user from your own login, never from the request. The page uses [`amarwave-calls`](https://www.npmjs.com/package/amarwave-calls). Turn calls on in the settings of your app first.
+
 ## Cache channels
 
 Put `cache-` in front of a channel name, or `private-cache-` and `presence-cache-`. AmarWave keeps the last event for 30 minutes, and a new subscriber gets it at once. Send to it like to any channel.

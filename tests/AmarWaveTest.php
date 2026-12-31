@@ -44,6 +44,32 @@ class AmarWaveTest extends TestCase
         );
     }
 
+    public function testAllowsACall(): void
+    {
+        $signed = $this->client->authorizeCall(['to' => [8, 'সারা'], 'video' => true, 'call_id' => 'c1', 'user_id' => 'admin'], '7');
+
+        $this->assertSame('test-key:' . hash_hmac('sha256', 'call|' . $signed['call'], 'test-secret'), $signed['auth']);
+        $this->assertSame(0, preg_match('/[^A-Za-z0-9_-]/', $signed['call']));
+        $order = json_decode((string) base64_decode(strtr($signed['call'], '-_', '+/')), true);
+        $this->assertTrue(abs(time() - $order['time']) <= 2);
+        unset($order['time']);
+        $this->assertSame(['user_id' => '7', 'to' => ['8', 'সারা'], 'video' => true, 'call_id' => 'c1'], $order);
+    }
+
+    public function testRefusesWrongCalls(): void
+    {
+        foreach ([[[], '7'], [['to' => []], '7'], [['to' => 'x'], '7'], [['to' => [['x']]], '7'], [['to' => ['']], '7'],
+            [['to' => array_fill(0, 50, 'x')], '7'], [['to' => ['8']], ''], [['to' => [str_repeat('x', 165)]], '7']] as $i => $wrong) {
+            try {
+                $this->client->authorizeCall($wrong[0], $wrong[1]);
+            } catch (AmarWaveException $e) {
+                continue;
+            }
+            $this->fail("signed wrong call {$i}");
+        }
+        $this->assertTrue(true);
+    }
+
     /** @dataProvider unsafe */
     public function testRefusesToSignUnsafeValues(callable $sign): void
     {

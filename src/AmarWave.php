@@ -184,6 +184,46 @@ class AmarWave
     }
 
     /**
+     * Allow a user to call others with `amarwave-calls`. Take the user from your
+     * own login, never from the request, and check first whether this user may
+     * call everybody in 'to'.
+     *
+     * @param  array<string, mixed> $request  What the browser sent: 'to', 'video' and 'call_id'.
+     * @return array{auth: string, call: string}
+     *
+     * @throws AmarWaveException
+     */
+    public function authorizeCall(array $request, string $userId): array
+    {
+        $to = is_array($request['to'] ?? null) ? array_values($request['to']) : [];
+
+        if (count($to) < 1 || count($to) > 49) {
+            throw new AmarWaveException('to must have 1 to 49 user IDs');
+        }
+
+        foreach (array_merge([$userId], $to) as $id) {
+            if ((! is_string($id) && ! is_int($id)) || $id === '' || strlen((string) $id) > 164) {
+                throw new AmarWaveException('A user ID must have 1 to 164 characters');
+            }
+        }
+
+        $callId = $request['call_id'] ?? '';
+        $order  = json_encode([
+            'user_id' => $userId,
+            'to'      => array_map('strval', $to),
+            'video'   => ($request['video'] ?? false) === true,
+            'call_id' => is_string($callId) ? $callId : '',
+            'time'    => time(),
+        ], JSON_THROW_ON_ERROR);
+
+        // As base64url it never contains a ":", so it can never pass as the signature of a channel.
+        $call      = rtrim(strtr(base64_encode($order), '+/', '-_'), '=');
+        $signature = hash_hmac('sha256', 'call|' . $call, $this->appSecret);
+
+        return ['auth' => "{$this->appKey}:{$signature}", 'call' => $call];
+    }
+
+    /**
      * The browser sends the socket ID and the channel name. With a ":" in the
      * wrong place they could change what is signed.
      *
