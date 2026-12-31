@@ -184,7 +184,7 @@ class AmarWave
     }
 
     /**
-     * Allow a user to call others with `amarwave-calls`. Take the user from your
+     * Allow a user to call others with `amarwave-js/calls`. Take the user from your
      * own login, never from the request, and check first whether this user may
      * call everybody in 'to'.
      *
